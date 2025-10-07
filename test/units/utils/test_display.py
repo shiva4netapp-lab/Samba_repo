@@ -91,40 +91,44 @@ def test_Display_set_queue_parent(display_resource):
     pytest.raises(RuntimeError, display.set_queue, 'foo')
 
 
+def Display_set_queue_fork_test():
+    display = Display()
+    display.set_queue('foo')
+    assert display._final_q == 'foo'
+
+
 def test_Display_set_queue_fork(display_resource):
-    def test():
-        display = Display()
-        display.set_queue('foo')
-        assert display._final_q == 'foo'
-    p = multiprocessing_context.Process(target=test)
+    p = multiprocessing_context.Process(target=Display_set_queue_fork_test)
     p.start()
     p.join()
     assert p.exitcode == 0
+
+
+def Display_display_fork_test():
+    queue = MagicMock()
+    display = Display()
+    display.set_queue(queue)
+    display.display('foo')
+    queue.send_display.assert_called_once_with('display', 'foo')
 
 
 def test_Display_display_fork(display_resource):
-    def test():
-        queue = MagicMock()
-        display = Display()
-        display.set_queue(queue)
-        display.display('foo')
-        queue.send_display.assert_called_once_with('display', 'foo')
-
-    p = multiprocessing_context.Process(target=test)
+    p = multiprocessing_context.Process(target=Display_display_fork_test)
     p.start()
     p.join()
     assert p.exitcode == 0
 
 
-def test_Display_display_warn_fork(display_resource):
-    def test():
-        queue = MagicMock()
-        display = Display()
-        display.set_queue(queue)
-        display.warning('foo')
-        queue.send_display.assert_called_once_with('_warning', _messages.WarningSummary(event=_messages.Event(msg='foo')))
+def Display_display_warn_fork_test():
+    queue = MagicMock()
+    display = Display()
+    display.set_queue(queue)
+    display.warning('foo')
+    queue.send_display.assert_called_once_with('_warning', _messages.WarningSummary(event=_messages.Event(msg='foo')))
 
-    p = multiprocessing_context.Process(target=test)
+
+def test_Display_display_warn_fork(display_resource):
+    p = multiprocessing_context.Process(target=Display_display_warn_fork_test)
     p.start()
     p.join()
     assert p.exitcode == 0

@@ -6,9 +6,6 @@ import json.encoder
 import json.decoder
 import typing as t
 
-from ansible import constants as C
-from ansible.plugins import loader as plugin_loader
-
 from .._wrapt import ObjectProxy
 from .._json._profiles import _cache_persistence
 

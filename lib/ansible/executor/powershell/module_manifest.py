@@ -23,7 +23,7 @@ from ansible.errors import AnsibleError, AnsibleFileNotFound
 from ansible.module_utils.common.text.converters import to_bytes, to_text
 from ansible.plugins.become import BecomeBase
 from ansible.plugins.become.runas import BecomeModule as RunasBecomeModule
-from ansible.plugins.loader import ps_module_utils_loader
+from ansible.plugins import loader as plugin_loader
 
 
 @dataclasses.dataclass(frozen=True)
@@ -203,7 +203,7 @@ class PSModuleDepFinder(object):
             if util_name in self._util_deps:
                 return util_name
 
-            util_path = ps_module_utils_loader.find_plugin(name, ext)
+            util_path = plugin_loader.ps_module_utils_loader.find_plugin(name, ext)
             if not util_path or not os.path.exists(util_path):
                 if optional:
                     return None

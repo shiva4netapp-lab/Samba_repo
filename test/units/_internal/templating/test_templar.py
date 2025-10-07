@@ -44,7 +44,7 @@ from ansible.module_utils._internal._datatag._tags import Deprecated
 from ansible._internal._templating import _transform
 from ansible.utils.collection_loader._collection_finder import _AnsibleCollectionFinder
 from ansible._internal._datatag._tags import Origin, TrustedAsTemplate
-from ansible.plugins.loader import init_plugin_loader
+from ansible.plugins import loader as plugin_loader
 from ansible._internal._templating._jinja_common import _TemplateConfig, _SandboxMode
 from ansible._internal._templating._jinja_plugins import _lookup
 from ansible._internal._templating import _jinja_plugins
@@ -66,7 +66,7 @@ origin = Origin(path="/some/path/for/testing", line_num=1, col_num=2)
 
 class BaseTemplar(object):
     def setUp(self):
-        init_plugin_loader()
+        plugin_loader.init_plugin_loader()
         self.test_vars = dict(
             foo="bar",
             bam=TrustedAsTemplate().tag("{{foo}}"),
@@ -608,7 +608,7 @@ def test_eager_trip_undefined(template: str, mocker: pytest_mock.MockerFixture) 
     mock_lookup_loader = mocker.MagicMock()
     mock_lookup_loader.get = mock_lookup_get
 
-    mocker.patch.object(_jinja_plugins, 'lookup_loader', mock_lookup_loader)
+    mocker.patch.object(plugin_loader, 'lookup_loader', mock_lookup_loader)
 
     def get_templar(variables: dict[str, t.Any]) -> TemplateEngine:
         new_templar = TemplateEngine(variables=variables)
