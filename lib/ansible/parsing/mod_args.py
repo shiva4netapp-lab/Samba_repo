@@ -24,7 +24,7 @@ from ansible.module_utils.common.sentinel import Sentinel
 from ansible.module_utils.common.text.converters import to_text
 from ansible.parsing.splitter import parse_kv, split_args
 from ansible.parsing.vault import EncryptedString
-from ansible.plugins.loader import module_loader, action_loader
+from ansible.plugins import loader as plugin_loader
 from ansible._internal._templating import _jinja_bits
 from ansible.utils.display import Display
 from ansible.utils.fqcn import add_internal_fqcns
@@ -57,11 +57,11 @@ BUILTIN_TASKS = frozenset(add_internal_fqcns((
 
 
 def _get_action_context(action_or_module, collection_list):
-    module_context = module_loader.find_plugin_with_context(action_or_module, collection_list=collection_list)
+    module_context = plugin_loader.module_loader.find_plugin_with_context(action_or_module, collection_list=collection_list)
     if module_context and module_context.resolved and module_context.action_plugin:
         action_or_module = module_context.action_plugin
 
-    context = action_loader.find_plugin_with_context(action_or_module, collection_list=collection_list)
+    context = plugin_loader.action_loader.find_plugin_with_context(action_or_module, collection_list=collection_list)
     if not context or not context.resolved:
         context = module_context
     return context

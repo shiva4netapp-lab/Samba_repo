@@ -6,6 +6,11 @@ DOCUMENTATION = """
     options:
       dummy:
         type: str
+      storage_dir:
+        type: path
+        env:
+          - name: OUTPUT_DIR
+        required: true
 """
 
 import json
@@ -21,7 +26,9 @@ class CacheModule(BaseCacheModule):
         if not os.environ.get('DUMMY_CACHE_SKIP_SUPER'):
             super().__init__(*args, **kwargs)
 
-        self._storage_dir = pathlib.Path(os.environ.get('OUTPUT_DIR')) / 'cache-storage'
+    def set_options(self, *args, **kwargs):
+        super().set_options(*args, **kwargs)
+        self._storage_dir = pathlib.Path(self.get_option('storage_dir')) / 'cache-storage'
         self._storage_dir.mkdir(parents=True, exist_ok=True)
 
     def _get_key_path(self, key: str) -> pathlib.Path:

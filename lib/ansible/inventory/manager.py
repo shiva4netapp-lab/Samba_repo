@@ -793,3 +793,10 @@ class _InventoryDataWrapper(_wrapt.ObjectProxy):
 
     def set_variable(self, entity: str, varname: str, value: t.Any) -> None:
         self.__wrapped__.set_variable(entity, varname, self._inspector.visit(value))
+
+    def __reduce_ex__(self, protocol):
+        """Support pickling by pickling the wrapped object and reconstruction parameters."""
+        return (
+            self.__class__,
+            (self.__wrapped__, self._target_plugin, self._default_origin),
+        )

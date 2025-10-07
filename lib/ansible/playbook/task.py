@@ -27,7 +27,7 @@ from ansible.module_utils.common.text.converters import to_native
 from ansible.module_utils._internal._datatag import AnsibleTagHelper
 from ansible.parsing.mod_args import ModuleArgsParser, RAW_PARAM_MODULES
 from ansible.plugins.action import ActionBase
-from ansible.plugins.loader import action_loader, module_loader, lookup_loader
+from ansible.plugins import loader as plugin_loader
 from ansible.playbook.attribute import NonInheritableFieldAttribute
 from ansible.playbook.base import Base
 from ansible.playbook.block import Block
@@ -186,15 +186,15 @@ class Task(Base, Conditional, Taggable, CollectionSearch, Notifiable, Delegatabl
             # some strategies may trigger this error when templating task.action, but backstop here if not
             raise AnsibleParserError("Omit is not valid for the `action` keyword.", obj=self.action) from None
 
-        action_context = action_loader.get_with_context(self.action, collection_list=self.collections, class_only=True)
+        action_context = plugin_loader.action_loader.get_with_context(self.action, collection_list=self.collections, class_only=True)
 
         if not action_context.plugin_load_context.resolved:
-            module_or_action_context = module_loader.find_plugin_with_context(self.action, collection_list=self.collections)
+            module_or_action_context = plugin_loader.module_loader.find_plugin_with_context(self.action, collection_list=self.collections)
 
             if not module_or_action_context.resolved:
                 raise AnsibleError(f"Cannot resolve {self.action!r} to an action or module.", obj=self.action)
 
-            action_context = action_loader.get_with_context('ansible.legacy.normal', collection_list=self.collections, class_only=True)
+            action_context = plugin_loader.action_loader.get_with_context('ansible.legacy.normal', collection_list=self.collections, class_only=True)
         else:
             module_or_action_context = action_context.plugin_load_context
 
@@ -333,7 +333,7 @@ class Task(Base, Conditional, Taggable, CollectionSearch, Notifiable, Delegatabl
             if k in ('action', 'local_action', 'args', 'delegate_to') or k == action or k == 'shell':
                 # we don't want to re-assign these values, which were determined by the ModuleArgsParser() above
                 continue
-            elif k.startswith('with_') and k.removeprefix("with_") in lookup_loader:
+            elif k.startswith('with_') and k.removeprefix("with_") in plugin_loader.lookup_loader:
                 # transform into loop property
                 self._preprocess_with_loop(ds, new_ds, k, v)
             elif C.INVALID_TASK_ATTRIBUTE_FAILED or k in self.fattributes:

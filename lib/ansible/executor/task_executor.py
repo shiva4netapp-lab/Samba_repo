@@ -32,7 +32,7 @@ from ansible.module_utils.connection import write_to_stream
 from ansible.playbook.task import Task
 from ansible.plugins import get_plugin_class
 from ansible.plugins.connection import ConnectionBase
-from ansible.plugins.loader import become_loader, cliconf_loader, connection_loader, httpapi_loader, netconf_loader, terminal_loader
+from ansible.plugins import loader as plugin_loader
 from ansible._internal._templating._jinja_plugins import _invoke_lookup, _DirectCall
 from ansible._internal._templating._engine import TemplateEngine
 from ansible.template import Templar
@@ -973,7 +973,7 @@ class TaskExecutor:
             return async_result
 
     def _get_become(self, name):
-        become = become_loader.get(name)
+        become = self._shared_loader_obj.become_loader.get(name)
         if not become:
             raise AnsibleError("Invalid become method specified, could not find matching plugin: '%s'. "
                                "Use `ansible-doc -t become -l` to list available plugins." % name)
@@ -1220,13 +1220,13 @@ def start_connection(play_context, options, task_uuid):
         # (eg, due to late dynamic role includes, multi-playbook execution), without a way
         # to invalidate/update, the persistent connection helper won't always see the same plugins the controller
         # can.
-        'ANSIBLE_BECOME_PLUGINS': become_loader.print_paths(),
-        'ANSIBLE_CLICONF_PLUGINS': cliconf_loader.print_paths(),
+        'ANSIBLE_BECOME_PLUGINS': plugin_loader.become_loader.print_paths(),
+        'ANSIBLE_CLICONF_PLUGINS': plugin_loader.cliconf_loader.print_paths(),
         'ANSIBLE_COLLECTIONS_PATH': to_native(os.pathsep.join(AnsibleCollectionConfig.collection_paths)),
-        'ANSIBLE_CONNECTION_PLUGINS': connection_loader.print_paths(),
-        'ANSIBLE_HTTPAPI_PLUGINS': httpapi_loader.print_paths(),
-        'ANSIBLE_NETCONF_PLUGINS': netconf_loader.print_paths(),
-        'ANSIBLE_TERMINAL_PLUGINS': terminal_loader.print_paths(),
+        'ANSIBLE_CONNECTION_PLUGINS': plugin_loader.connection_loader.print_paths(),
+        'ANSIBLE_HTTPAPI_PLUGINS': plugin_loader.httpapi_loader.print_paths(),
+        'ANSIBLE_NETCONF_PLUGINS': plugin_loader.netconf_loader.print_paths(),
+        'ANSIBLE_TERMINAL_PLUGINS': plugin_loader.terminal_loader.print_paths(),
     })
     verbosity = []
     if display.verbosity:

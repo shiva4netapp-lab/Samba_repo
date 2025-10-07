@@ -62,7 +62,6 @@ display = Display()
 get_with_context_result = namedtuple('get_with_context_result', ['object', 'plugin_load_context'])
 
 
-@functools.cache
 def get_all_plugin_loaders() -> list[tuple[str, 'PluginLoader']]:
     return [(name, obj) for (name, obj) in globals().items() if isinstance(obj, PluginLoader)]
 
@@ -303,6 +302,7 @@ class PluginLoader:
         subdir: str,
         aliases: dict[str, str] | None = None,
         required_base_class: str | None = None,
+        loader_name: str | None = None,
     ) -> None:
         aliases = {} if aliases is None else aliases
 
@@ -310,6 +310,7 @@ class PluginLoader:
         self.base_class = required_base_class
         self.package = package
         self.subdir = subdir
+        self._loader_name = loader_name
 
         # FIXME: remove alias dict in favor of alias by symlink?
         self.aliases = aliases
@@ -374,31 +375,38 @@ class PluginLoader:
         subdir = data.get('subdir')
         aliases = data.get('aliases')
         base_class = data.get('base_class')
+        loader_name = data.get('_loader_name')
 
         PATH_CACHE[class_name] = data.get('PATH_CACHE')
         PLUGIN_PATH_CACHE[class_name] = data.get('PLUGIN_PATH_CACHE')
 
-        self.__init__(class_name, package, config, subdir, aliases, base_class)
+        self.__init__(class_name, package, config, subdir, aliases, base_class, loader_name)
         self._extra_dirs = data.get('_extra_dirs', [])
         self._searched_paths = data.get('_searched_paths', set())
+        self._clear_caches()
+
+        # Auto-restore to module globals
+        if loader_name:
+            g = globals()
+            g[loader_name] = self
 
     def __getstate__(self):
         """
         Serializer.
         """
-
-        return dict(
-            class_name=self.class_name,
-            base_class=self.base_class,
-            package=self.package,
-            config=self.config,
-            subdir=self.subdir,
-            aliases=self.aliases,
-            _extra_dirs=self._extra_dirs,
-            _searched_paths=self._searched_paths,
-            PATH_CACHE=PATH_CACHE[self.class_name],
-            PLUGIN_PATH_CACHE=PLUGIN_PATH_CACHE[self.class_name],
-        )
+        return {
+            'class_name': self.class_name,
+            'base_class': self.base_class,
+            'package': self.package,
+            'config': self.config,
+            'subdir': self.subdir,
+            'aliases': self.aliases,
+            '_extra_dirs': self._extra_dirs,
+            '_searched_paths': self._searched_paths,
+            'PATH_CACHE': PATH_CACHE[self.class_name],
+            'PLUGIN_PATH_CACHE': PLUGIN_PATH_CACHE[self.class_name],
+            '_loader_name': self._loader_name,
+        }
 
     def format_paths(self, paths):
         """ Returns a string suitable for printing of the search path """
@@ -1235,10 +1243,15 @@ class _CacheLoader(PluginLoader):
     """Customized loader for cache plugins that wraps the requested plugin with an interposer that schema-qualifies keys and JSON encodes the values."""
 
     def get(self, name: str, *args, **kwargs) -> BaseCacheModule:
+        class_only = kwargs.get('class_only', False)
+
         plugin = super().get(name, *args, **kwargs)
 
         if not plugin:
             raise AnsibleError(f'Unable to load the cache plugin {name!r}.')
+
+        if class_only:
+            return plugin
 
         if plugin._persistent:
             return _cache.PluginInterposer(plugin)
@@ -1255,8 +1268,8 @@ class Jinja2Loader(PluginLoader):
     assumptions and dedupe logic.
     """
 
-    def __init__(self, class_name, package, config, subdir, plugin_wrapper_type, aliases=None, required_base_class=None) -> None:
-        super(Jinja2Loader, self).__init__(class_name, package, config, subdir, aliases=aliases, required_base_class=required_base_class)
+    def __init__(self, class_name, package, config, subdir, plugin_wrapper_type, aliases=None, required_base_class=None, loader_name=None) -> None:
+        super(Jinja2Loader, self).__init__(class_name, package, config, subdir, aliases=aliases, required_base_class=required_base_class, loader_name=loader_name)
         self._plugin_wrapper_type = plugin_wrapper_type
         self._plugin_type_friendly_name = 'filter' if plugin_wrapper_type is AnsibleJinja2Filter else 'test'
         self._cached_non_collection_wrappers: dict[str, AnsibleJinja2Filter | AnsibleJinja2Test | _DeferredPluginLoadFailure] = {}
@@ -1264,6 +1277,36 @@ class Jinja2Loader(PluginLoader):
     def _clear_caches(self):
         super(Jinja2Loader, self)._clear_caches()
         self._cached_non_collection_wrappers = {}
+
+    def __getstate__(self):
+        """Serializer for Jinja2Loader."""
+        state = super(Jinja2Loader, self).__getstate__()
+        state['plugin_wrapper_type'] = self._plugin_wrapper_type
+        return state
+
+    def __setstate__(self, data):
+        """Deserializer for Jinja2Loader."""
+        class_name = data.get('class_name')
+        package = data.get('package')
+        config = data.get('config')
+        subdir = data.get('subdir')
+        aliases = data.get('aliases')
+        base_class = data.get('base_class')
+        plugin_wrapper_type = data.get('plugin_wrapper_type')
+        loader_name = data.get('_loader_name')
+
+        PATH_CACHE[class_name] = data.get('PATH_CACHE')
+        PLUGIN_PATH_CACHE[class_name] = data.get('PLUGIN_PATH_CACHE')
+
+        self.__init__(class_name, package, config, subdir, plugin_wrapper_type, aliases, base_class, loader_name)
+        self._extra_dirs = data.get('_extra_dirs', [])
+        self._searched_paths = data.get('_searched_paths', set())
+        self._clear_caches()
+
+        # Auto-restore to module globals
+        if loader_name:
+            g = globals()
+            g[loader_name] = self
 
     def find_plugin(self, name, mod_type='', ignore_deprecated=False, check_aliases=False, collection_list=None):
         raise NotImplementedError('find_plugin is not supported on Jinja2Loader')
@@ -1703,6 +1746,7 @@ fragment_loader = PluginLoader(
     'ansible.plugins.doc_fragments',
     C.DOC_FRAGMENT_PLUGIN_PATH,
     'doc_fragments',
+    loader_name='fragment_loader',
 )
 
 action_loader = PluginLoader(
@@ -1711,6 +1755,7 @@ action_loader = PluginLoader(
     C.DEFAULT_ACTION_PLUGIN_PATH,
     'action_plugins',
     required_base_class='ActionBase',
+    loader_name='action_loader',
 )
 
 cache_loader = _CacheLoader(
@@ -1718,6 +1763,7 @@ cache_loader = _CacheLoader(
     'ansible.plugins.cache',
     C.DEFAULT_CACHE_PLUGIN_PATH,
     'cache_plugins',
+    loader_name='cache_loader',
 )
 
 callback_loader = PluginLoader(
@@ -1726,6 +1772,7 @@ callback_loader = PluginLoader(
     C.DEFAULT_CALLBACK_PLUGIN_PATH,
     'callback_plugins',
     required_base_class='CallbackBase',
+    loader_name='callback_loader',
 )
 
 connection_loader = PluginLoader(
@@ -1735,6 +1782,7 @@ connection_loader = PluginLoader(
     'connection_plugins',
     aliases={'paramiko': 'paramiko_ssh'},
     required_base_class='ConnectionBase',
+    loader_name='connection_loader',
 )
 
 shell_loader = PluginLoader(
@@ -1742,6 +1790,7 @@ shell_loader = PluginLoader(
     'ansible.plugins.shell',
     'shell_plugins',
     'shell_plugins',
+    loader_name='shell_loader',
 )
 
 module_loader = PluginLoader(
@@ -1749,6 +1798,7 @@ module_loader = PluginLoader(
     'ansible.modules',
     C.DEFAULT_MODULE_PATH,
     'library',
+    loader_name='module_loader',
 )
 
 module_utils_loader = PluginLoader(
@@ -1756,6 +1806,7 @@ module_utils_loader = PluginLoader(
     'ansible.module_utils',
     C.DEFAULT_MODULE_UTILS_PATH,
     'module_utils',
+    loader_name='module_utils_loader',
 )
 
 # NB: dedicated loader is currently necessary because PS module_utils expects "with subdir" lookup where
@@ -1765,6 +1816,7 @@ ps_module_utils_loader = PluginLoader(
     'ansible.module_utils',
     C.DEFAULT_MODULE_UTILS_PATH,
     'module_utils',
+    loader_name='ps_module_utils_loader',
 )
 
 lookup_loader = PluginLoader(
@@ -1773,6 +1825,7 @@ lookup_loader = PluginLoader(
     C.DEFAULT_LOOKUP_PLUGIN_PATH,
     'lookup_plugins',
     required_base_class='LookupBase',
+    loader_name='lookup_loader',
 )
 
 filter_loader = Jinja2Loader(
@@ -1780,7 +1833,8 @@ filter_loader = Jinja2Loader(
     'ansible.plugins.filter',
     C.DEFAULT_FILTER_PLUGIN_PATH,
     'filter_plugins',
-    AnsibleJinja2Filter
+    AnsibleJinja2Filter,
+    loader_name='filter_loader',
 )
 
 test_loader = Jinja2Loader(
@@ -1788,7 +1842,8 @@ test_loader = Jinja2Loader(
     'ansible.plugins.test',
     C.DEFAULT_TEST_PLUGIN_PATH,
     'test_plugins',
-    AnsibleJinja2Test
+    AnsibleJinja2Test,
+    loader_name='test_loader',
 )
 
 strategy_loader = PluginLoader(
@@ -1797,6 +1852,7 @@ strategy_loader = PluginLoader(
     C.DEFAULT_STRATEGY_PLUGIN_PATH,
     'strategy_plugins',
     required_base_class='StrategyBase',
+    loader_name='strategy_loader',
 )
 
 terminal_loader = PluginLoader(
@@ -1804,7 +1860,8 @@ terminal_loader = PluginLoader(
     'ansible.plugins.terminal',
     C.DEFAULT_TERMINAL_PLUGIN_PATH,
     'terminal_plugins',
-    required_base_class='TerminalBase'
+    required_base_class='TerminalBase',
+    loader_name='terminal_loader',
 )
 
 vars_loader = PluginLoader(
@@ -1812,6 +1869,7 @@ vars_loader = PluginLoader(
     'ansible.plugins.vars',
     C.DEFAULT_VARS_PLUGIN_PATH,
     'vars_plugins',
+    loader_name='vars_loader',
 )
 
 cliconf_loader = PluginLoader(
@@ -1819,7 +1877,8 @@ cliconf_loader = PluginLoader(
     'ansible.plugins.cliconf',
     C.DEFAULT_CLICONF_PLUGIN_PATH,
     'cliconf_plugins',
-    required_base_class='CliconfBase'
+    required_base_class='CliconfBase',
+    loader_name='cliconf_loader',
 )
 
 netconf_loader = PluginLoader(
@@ -1827,14 +1886,16 @@ netconf_loader = PluginLoader(
     'ansible.plugins.netconf',
     C.DEFAULT_NETCONF_PLUGIN_PATH,
     'netconf_plugins',
-    required_base_class='NetconfBase'
+    required_base_class='NetconfBase',
+    loader_name='netconf_loader',
 )
 
 inventory_loader = PluginLoader(
     'InventoryModule',
     'ansible.plugins.inventory',
     C.DEFAULT_INVENTORY_PLUGIN_PATH,
-    'inventory_plugins'
+    'inventory_plugins',
+    loader_name='inventory_loader',
 )
 
 httpapi_loader = PluginLoader(
@@ -1843,11 +1904,13 @@ httpapi_loader = PluginLoader(
     C.DEFAULT_HTTPAPI_PLUGIN_PATH,
     'httpapi_plugins',
     required_base_class='HttpApiBase',
+    loader_name='httpapi_loader',
 )
 
 become_loader = PluginLoader(
     'BecomeModule',
     'ansible.plugins.become',
     C.BECOME_PLUGIN_PATH,
-    'become_plugins'
+    'become_plugins',
+    loader_name='become_loader',
 )

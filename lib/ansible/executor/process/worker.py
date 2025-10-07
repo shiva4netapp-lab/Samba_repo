@@ -24,7 +24,6 @@ import signal
 import sys
 import textwrap
 import traceback
-import types
 import typing as t
 
 from multiprocessing.queues import Queue
@@ -32,6 +31,7 @@ from multiprocessing.queues import Queue
 from ansible._internal import _task
 from ansible._internal._errors import _error_utils
 from ansible.errors import AnsibleError
+from ansible.executor.process.context import WorkerContext
 from ansible.executor.task_executor import TaskExecutor
 from ansible.executor.task_queue_manager import FinalQueue, STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO
 from ansible.executor.task_result import _RawTaskResult
@@ -40,7 +40,6 @@ from ansible.module_utils.common.text.converters import to_text
 from ansible.parsing.dataloader import DataLoader
 from ansible.playbook.task import Task
 from ansible.playbook.play_context import PlayContext
-from ansible.utils.context_objects import CLIArgs
 from ansible.utils.display import Display
 from ansible.utils.multiprocessing import context as multiprocessing_context
 from ansible.vars.manager import VariableManager
@@ -72,36 +71,33 @@ class WorkerProcess(multiprocessing_context.Process):  # type: ignore[name-defin
             self,
             *,
             final_q: FinalQueue,
+            context: WorkerContext,
             task_vars: dict,
             host: Host,
             task: Task,
             play_context: PlayContext,
             loader: DataLoader,
             variable_manager: VariableManager,
-            shared_loader_obj: types.SimpleNamespace,
-            worker_id: int,
-            cliargs: CLIArgs
     ) -> None:
 
         super(WorkerProcess, self).__init__()
         # takes a task queue manager as the sole param:
         self._final_q = final_q
+        self._context = context
+        self._shared_loader_obj = context.plugin_loaders
         self._task_vars = task_vars
         self._host = host
         self._task = task
         self._play_context = play_context
         self._loader = loader
         self._variable_manager = variable_manager
-        self._shared_loader_obj = shared_loader_obj
 
         # NOTE: this works due to fork, if switching to threads this should change to per thread storage of temp files
         # clear var to ensure we only delete files for this child
         self._loader._tempfiles = set()
 
         self.worker_queue = WorkerQueue(ctx=multiprocessing_context)
-        self.worker_id = worker_id
-
-        self._cliargs = cliargs
+        self.worker_id = context.id
 
     def _term(self, signum, frame) -> None:
         """In child termination when notified by the parent"""
