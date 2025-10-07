@@ -47,7 +47,6 @@ from ansible._internal._datatag._tags import Origin, TrustedAsTemplate
 from ansible.plugins import loader as plugin_loader
 from ansible._internal._templating._jinja_common import _TemplateConfig, _SandboxMode
 from ansible._internal._templating._jinja_plugins import _lookup
-from ansible._internal._templating import _jinja_plugins
 from ansible._internal._templating._engine import TemplateEngine, TemplateOptions
 from ansible._internal._templating._jinja_bits import AnsibleEnvironment, AnsibleContext, is_possibly_template, is_possibly_all_template
 from ansible._internal._templating._marker_behaviors import ReplacingMarkerBehavior
