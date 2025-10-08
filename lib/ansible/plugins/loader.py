@@ -1269,7 +1269,8 @@ class Jinja2Loader(PluginLoader):
     """
 
     def __init__(self, class_name, package, config, subdir, plugin_wrapper_type, aliases=None, required_base_class=None, loader_name=None) -> None:
-        super(Jinja2Loader, self).__init__(class_name, package, config, subdir, aliases=aliases, required_base_class=required_base_class, loader_name=loader_name)
+        super(Jinja2Loader, self).__init__(class_name, package, config, subdir, aliases=aliases, required_base_class=required_base_class,
+                                           loader_name=loader_name)
         self._plugin_wrapper_type = plugin_wrapper_type
         self._plugin_type_friendly_name = 'filter' if plugin_wrapper_type is AnsibleJinja2Filter else 'test'
         self._cached_non_collection_wrappers: dict[str, AnsibleJinja2Filter | AnsibleJinja2Test | _DeferredPluginLoadFailure] = {}
