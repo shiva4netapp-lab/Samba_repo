@@ -377,12 +377,8 @@ class PluginLoader:
         base_class = data.get('base_class')
         loader_name = data.get('_loader_name')
 
-        PATH_CACHE[class_name] = data.get('PATH_CACHE')
-        PLUGIN_PATH_CACHE[class_name] = data.get('PLUGIN_PATH_CACHE')
-
         self.__init__(class_name, package, config, subdir, aliases, base_class, loader_name)
         self._extra_dirs = data.get('_extra_dirs', [])
-        self._searched_paths = data.get('_searched_paths', set())
         self._clear_caches()
 
         # Auto-restore to module globals
@@ -402,9 +398,6 @@ class PluginLoader:
             'subdir': self.subdir,
             'aliases': self.aliases,
             '_extra_dirs': self._extra_dirs,
-            '_searched_paths': self._searched_paths,
-            'PATH_CACHE': PATH_CACHE[self.class_name],
-            'PLUGIN_PATH_CACHE': PLUGIN_PATH_CACHE[self.class_name],
             '_loader_name': self._loader_name,
         }
 
@@ -1296,12 +1289,8 @@ class Jinja2Loader(PluginLoader):
         plugin_wrapper_type = data.get('plugin_wrapper_type')
         loader_name = data.get('_loader_name')
 
-        PATH_CACHE[class_name] = data.get('PATH_CACHE')
-        PLUGIN_PATH_CACHE[class_name] = data.get('PLUGIN_PATH_CACHE')
-
         self.__init__(class_name, package, config, subdir, plugin_wrapper_type, aliases, base_class, loader_name)
         self._extra_dirs = data.get('_extra_dirs', [])
-        self._searched_paths = data.get('_searched_paths', set())
         self._clear_caches()
 
         # Auto-restore to module globals
