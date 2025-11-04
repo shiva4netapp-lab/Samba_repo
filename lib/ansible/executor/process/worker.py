@@ -31,6 +31,7 @@ from multiprocessing.queues import Queue
 from ansible._internal import _task
 from ansible._internal._errors import _error_utils
 from ansible.errors import AnsibleError
+from ansible.executor.process import forkserver_guard
 from ansible.executor.process.context import WorkerContext
 from ansible.executor.task_executor import TaskExecutor
 from ansible.executor.task_queue_manager import FinalQueue, STDIN_FILENO, STDOUT_FILENO, STDERR_FILENO
@@ -183,6 +184,11 @@ class WorkerProcess(multiprocessing_context.Process):  # type: ignore[name-defin
         a try/except added in far-away code can cause a crashed child process
         to suddenly assume the role and prior state of its parent.
         """
+        # Re-enable threading now that we're in the forked worker process
+        # The forkserver_guard prevents thread creation during preload to avoid
+        # orphaned locks, but now we need threads for normal operation
+        forkserver_guard.disable_guard()
+
         # Set the queue on Display so calls to Display.display are proxied over the queue
         display.set_queue(self._final_q)
         self._detach()

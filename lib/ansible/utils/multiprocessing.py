@@ -6,6 +6,8 @@ from __future__ import annotations
 import multiprocessing
 
 FORKSERVER_PRELOAD_MODULES = [
+    # IMPORTANT: This must be first to prevent thread creation during preload
+    'ansible.executor.process.forkserver_guard',
     'ansible._internal._errors',
     'ansible.constants',
     'ansible.context',
