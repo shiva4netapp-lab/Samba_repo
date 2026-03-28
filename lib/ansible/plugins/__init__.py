@@ -82,6 +82,14 @@ class AnsiblePlugin(_AnsiblePluginInfoMixin, _ConfigurablePlugin, metaclass=abc.
         self._origins = {}
         self._defs = None
 
+    def __getstate__(self):
+        """Pickle support - serialize plugin state including options."""
+        return self.__dict__.copy()
+
+    def __setstate__(self, state):
+        """Pickle support - restore plugin state."""
+        self.__dict__.update(state)
+
     @property
     def extras_prefix(self):
         if not self._extras_prefix:

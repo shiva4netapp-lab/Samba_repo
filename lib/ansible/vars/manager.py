@@ -34,7 +34,7 @@ from ansible.inventory.manager import InventoryManager
 from ansible.module_utils.datatag import native_type_name
 from ansible.parsing.dataloader import DataLoader
 from ansible._internal._templating._engine import TemplateEngine
-from ansible.plugins.loader import cache_loader
+from ansible.plugins import loader as plugin_loader
 from ansible.utils.display import Display
 from ansible.utils.vars import combine_vars, load_extra_vars, load_options_vars
 from ansible.vars.clean import namespace_facts, clean_facts
@@ -128,12 +128,12 @@ class VariableManager:
 
         # load fact cache
         try:
-            self._fact_cache = cache_loader.get(C.CACHE_PLUGIN)
+            self._fact_cache = plugin_loader.cache_loader.get(C.CACHE_PLUGIN)
         except Exception as ex:
             # bad cache plugin is not fatal error
             # fallback to builtin memory cache plugin
             display.error_as_warning(None, ex)
-            self._fact_cache = cache_loader.get('ansible.builtin.memory')  # use FQCN to ensure the builtin version is used
+            self._fact_cache = plugin_loader.cache_loader.get('ansible.builtin.memory')  # use FQCN to ensure the builtin version is used
 
     @property
     def extra_vars(self):

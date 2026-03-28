@@ -67,7 +67,7 @@ from ._utils import Omit, TemplateContext, PASS_THROUGH_SCALAR_VAR_TYPES
 from ansible.module_utils._internal._json._profiles import _json_subclassable_scalar_types
 from ansible.module_utils import _internal
 from ansible.module_utils._internal import _ambient_context, _dataclass_validation
-from ansible.plugins.loader import filter_loader, test_loader
+from ansible.plugins import loader as plugin_loader
 from ansible.vars.hostvars import HostVars, HostVarsVars
 from ...module_utils.datatag import native_type_name
 
@@ -539,8 +539,8 @@ _BUILTIN_TEST_ALIASES: dict[str, str] = {
     '>=': 'ge',
 }
 
-_BUILTIN_FILTERS = filter_loader._wrap_funcs(defaults.DEFAULT_FILTERS, _BUILTIN_FILTER_ALIASES)
-_BUILTIN_TESTS = test_loader._wrap_funcs(t.cast(dict[str, t.Callable], defaults.DEFAULT_TESTS), _BUILTIN_TEST_ALIASES)
+_BUILTIN_FILTERS = plugin_loader.filter_loader._wrap_funcs(defaults.DEFAULT_FILTERS, _BUILTIN_FILTER_ALIASES)
+_BUILTIN_TESTS = plugin_loader.test_loader._wrap_funcs(t.cast(dict[str, t.Callable], defaults.DEFAULT_TESTS), _BUILTIN_TEST_ALIASES)
 
 
 class AnsibleEnvironment(SandboxedEnvironment):
@@ -581,8 +581,8 @@ class AnsibleEnvironment(SandboxedEnvironment):
 
         super().__init__(*args, extensions=_TemplateConfig.jinja_extensions, **kwargs)
 
-        self.filters = JinjaPluginIntercept(_BUILTIN_FILTERS, filter_loader)  # type: ignore[assignment]
-        self.tests = JinjaPluginIntercept(_BUILTIN_TESTS, test_loader)  # type: ignore[assignment,arg-type]
+        self.filters = JinjaPluginIntercept(_BUILTIN_FILTERS, plugin_loader.filter_loader)  # type: ignore[assignment]
+        self.tests = JinjaPluginIntercept(_BUILTIN_TESTS, plugin_loader.test_loader)  # type: ignore[assignment,arg-type]
 
         # future Jinja releases may default-enable autoescape; force-disable to prevent the problems it could cause
         # see https://github.com/pallets/jinja/blob/3.1.2/docs/api.rst?plain=1#L69

@@ -10,11 +10,75 @@ from .._wrapt import ObjectProxy
 from .._json._profiles import _cache_persistence
 
 
+def _rebuild_plugin_interposer(state):
+    """Rebuild a PluginInterposer from pickled state."""
+    obj = object.__new__(PluginInterposer)
+    obj.__setstate__(state)
+    return obj
+
+
 class PluginInterposer(ObjectProxy):
     """Proxies a Cache plugin instance to implement transparent encapsulation of serialized Ansible internal data types."""
 
     _PAYLOAD_KEY = '__payload__'
     """The key used to store the serialized payload."""
+
+    def __getstate__(self):
+        """Pickle the cache plugin instance and optionally its data."""
+        cache_data = {}
+
+        # Only serialize cache data for non-persistent caches
+        if not self.__wrapped__._persistent:
+            try:
+                for key in self.__wrapped__.keys():
+                    try:
+                        cache_data[key] = self.__wrapped__.get(key)
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+
+        return {
+            'cache_data': cache_data,
+            'plugin_name': self.__wrapped__._load_name,
+            'plugin_state': self.__wrapped__.__getstate__() if hasattr(self.__wrapped__, '__getstate__') else self.__wrapped__.__dict__.copy(),
+        }
+
+    def __setstate__(self, state):
+        """Restore the cache plugin instance and optionally its data."""
+        from ansible.plugins import loader as plugin_loader
+
+        plugin_name = state.get('plugin_name')
+        plugin_state = state.get('plugin_state')
+
+        # Get the cache plugin class (not an instance)
+        cache_plugin_class = plugin_loader.cache_loader.get(plugin_name, class_only=True)
+
+        # Create a new instance without calling __init__
+        cache_plugin = object.__new__(cache_plugin_class)
+
+        # Restore the plugin's state
+        if hasattr(cache_plugin, '__setstate__'):
+            cache_plugin.__setstate__(plugin_state)
+        else:
+            cache_plugin.__dict__.update(plugin_state)
+
+        object.__setattr__(self, '__wrapped__', cache_plugin)
+
+        # Restore cache data for non-persistent caches
+        if not cache_plugin._persistent:
+            for key, value in state.get('cache_data', {}).items():
+                try:
+                    self.set(key, value)
+                except Exception:
+                    pass
+
+    def __reduce_ex__(self, protocol):
+        """Support pickling using __getstate__ and __setstate__."""
+        return (
+            _rebuild_plugin_interposer,
+            (self.__getstate__(),),
+        )
 
     def get(self, key: str) -> dict[str, object]:
         return self._decode(self.__wrapped__.get(self._get_key(key)))

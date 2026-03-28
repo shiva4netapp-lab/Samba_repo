@@ -10,7 +10,7 @@ from collections.abc import MutableMapping, MutableSequence
 
 from ansible import constants as C
 from ansible.errors import AnsibleError
-from ansible.plugins.loader import connection_loader
+from ansible.plugins import loader as plugin_loader
 from ansible.utils.display import Display
 
 display = Display()
@@ -128,7 +128,7 @@ def clean_facts(facts):
     remove_keys.update(fact_keys.intersection(C.COMMON_CONNECTION_VARS))
 
     # next we remove any connection plugin specific vars
-    for conn_path in connection_loader.all(path_only=True):
+    for conn_path in plugin_loader.connection_loader.all(path_only=True):
         conn_name = os.path.splitext(os.path.basename(conn_path))[0]
         re_key = re.compile('^ansible_%s_' % re.escape(conn_name))
         for fact_key in fact_keys:

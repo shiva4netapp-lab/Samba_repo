@@ -352,19 +352,23 @@ class Display(metaclass=Singleton):
 
         self._set_column_width()
 
-        try:
-            # NB: we're relying on the display singleton behavior to ensure this only runs once
-            _synchronize_textiowrapper(sys.stdout, self._lock)
-            _synchronize_textiowrapper(sys.stderr, self._lock)
-        except Exception as ex:
-            self.warning(f"failed to patch stdout/stderr for fork-safety: {ex}")
+        # In multiprocessing spawn/forkserver children, sys.stdout/stderr may be None during import.
+        # WorkerProcess.run() will call set_queue() to properly configure Display for the worker.
+        # Skip stdio patching if stdio is None to avoid crashes during import.
+        for stdio in (sys.stdout, sys.stderr):
+            if stdio is None:
+                continue
+            try:
+                # NB: we're relying on the display singleton behavior to ensure this only runs once
+                _synchronize_textiowrapper(stdio, self._lock)
+            except Exception as ex:
+                self.warning(f"failed to patch stdout/stderr for fork-safety: {ex}")
 
-        codecs.register_error('_replacing_warning_handler', self._replacing_warning_handler)
-        try:
-            sys.stdout.reconfigure(errors='_replacing_warning_handler')  # type: ignore[union-attr]
-            sys.stderr.reconfigure(errors='_replacing_warning_handler')  # type: ignore[union-attr]
-        except Exception as ex:
-            self.warning(f"failed to reconfigure stdout/stderr with custom encoding error handler: {ex}")
+            codecs.register_error('_replacing_warning_handler', self._replacing_warning_handler)
+            try:
+                stdio.reconfigure(errors='_replacing_warning_handler')  # type: ignore[union-attr]
+            except Exception as ex:
+                self.warning(f"failed to reconfigure stdout/stderr with custom encoding error handler: {ex}")
 
         self.setup_curses = False
 

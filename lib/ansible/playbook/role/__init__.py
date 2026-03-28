@@ -22,7 +22,6 @@ import os
 import typing as _t
 
 from collections.abc import Container, Mapping, Set, Sequence
-from types import MappingProxyType
 
 from ansible import constants as C
 from ansible.errors import AnsibleError, AnsibleParserError, AnsibleAssertionError, AnsibleActionFail
@@ -185,18 +184,16 @@ class Role(Base, Conditional, Taggable, CollectionSearch, Delegatable):
     def _get_hash_dict(self):
         if self._hash:
             return self._hash
-        self._hash = MappingProxyType(
-            {
-                'name': self.get_name(),
-                'path': self.get_role_path(),
-                'params': MappingProxyType(self.get_role_params()),
-                'when': self.when,
-                'tags': self.tags,
-                'from_files': MappingProxyType(self._from_files),
-                'vars': MappingProxyType(self.vars),
-                'from_include': self.from_include,
-            }
-        )
+        self._hash = {
+            'name': self.get_name(),
+            'path': self.get_role_path(),
+            'params': self.get_role_params(),
+            'when': self.when,
+            'tags': self.tags,
+            'from_files': self._from_files,
+            'vars': self.vars,
+            'from_include': self.from_include,
+        }
         return self._hash
 
     def __eq__(self, other):

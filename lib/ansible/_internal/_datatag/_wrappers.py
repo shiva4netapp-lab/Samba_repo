@@ -31,3 +31,12 @@ class TaggedStreamWrapper(ObjectProxy):
     @property
     def _ansible_tags_mapping(self) -> _datatag._AnsibleTagsMapping:
         return self._self__ansible_tags_mapping
+
+    def __reduce_ex__(self, protocol):
+        """Support pickling by pickling the wrapped stream and tags."""
+        # Extract tags as a list
+        tags = list(self._self__ansible_tags_mapping.values())
+        return (
+            self.__class__,
+            (self.__wrapped__, tags),
+        )

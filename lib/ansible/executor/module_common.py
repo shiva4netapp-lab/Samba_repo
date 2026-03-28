@@ -56,7 +56,7 @@ from ansible.executor.interpreter_discovery import InterpreterDiscoveryRequiredE
 from ansible.executor.powershell import module_manifest as ps_manifest
 from ansible.module_utils.common.text.converters import to_bytes, to_text, to_native
 from ansible.plugins.become import BecomeBase
-from ansible.plugins.loader import module_utils_loader
+from ansible.plugins import loader as plugin_loader
 from ansible._internal._templating._engine import TemplateOptions, TemplateEngine
 from ansible.template import Templar
 from ansible.utils.collection_loader._collection_finder import _get_collection_metadata, _nested_dict_get
@@ -859,7 +859,7 @@ def recursive_finder(
             b'__path__=extend_path(__path__,__name__)\n',
             'ansible/module_utils/__init__.py')}
 
-    module_utils_paths = [p for p in module_utils_loader._get_paths(subdirs=False) if os.path.isdir(p)]
+    module_utils_paths = [p for p in plugin_loader.module_utils_loader._get_paths(subdirs=False) if os.path.isdir(p)]
     module_utils_paths.append(_MODULE_UTILS_PATH)
 
     finder = ModuleDepFinder(module_fqn, module_data)

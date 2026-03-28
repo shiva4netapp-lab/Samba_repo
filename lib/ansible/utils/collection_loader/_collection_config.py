@@ -99,6 +99,18 @@ class _AnsibleCollectionConfig(type):
         if not cls._collection_finder:
             raise NotImplementedError('an AnsibleCollectionFinder has not been installed in this process')
 
+    def dump(cls):
+        """Dump state for pickling/transfer to worker process."""
+        return {
+            'collection_finder': cls._collection_finder,
+            'default_collection': cls._default_collection,
+        }
+
+    def load(cls, state):
+        """Load state from pickling/transfer from parent process."""
+        cls._collection_finder = state['collection_finder']
+        cls._default_collection = state['default_collection']
+
 
 # concrete class of our metaclass type that defines the class properties we want
 

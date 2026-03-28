@@ -35,11 +35,13 @@ from ansible import constants as C
 from ansible import context
 from ansible.errors import AnsibleError, AnsibleFileNotFound, AnsibleParserError, AnsibleTemplateError
 from ansible.executor.play_iterator import IteratingStates, PlayIterator
+from ansible.executor.process.context import WorkerContext
 from ansible.executor.process.worker import WorkerProcess
 from ansible.executor.task_result import _RawTaskResult, _WireTaskResult
 from ansible.executor.task_queue_manager import CallbackSend, DisplaySend, PromptSend, TaskQueueManager
 from ansible.module_utils.common.text.converters import to_text
 from ansible.module_utils.connection import Connection, ConnectionError
+from ansible.parsing.vault import VaultSecretsContext
 from ansible.playbook.handler import Handler
 from ansible.playbook.helpers import load_list_of_blocks
 from ansible.playbook.included_file import IncludedFile
@@ -47,6 +49,7 @@ from ansible.playbook.task import Task
 from ansible.playbook.task_include import TaskInclude
 from ansible.plugins import loader as plugin_loader
 from ansible._internal._templating._engine import TemplateEngine
+from ansible.utils.collection_loader import AnsibleCollectionConfig
 from ansible.utils.display import Display
 from ansible.utils.fqcn import add_internal_fqcns
 from ansible.utils.sentinel import Sentinel
@@ -378,15 +381,20 @@ class StrategyBase:
                     # Pass WorkerProcess its strategy worker number so it can send an identifier along with intra-task requests
                     worker_prc = WorkerProcess(
                         final_q=self._final_q,
+                        context=WorkerContext(
+                            id=self._cur_worker,
+                            cliargs=context.CLIARGS,
+                            collection_config=AnsibleCollectionConfig,
+                            plugin_loaders=plugin_loader.get_plugin_loader_namespace(),
+                            display_verbosity=display.verbosity,
+                            vault_secrets=VaultSecretsContext.current(optional=True),
+                        ),
                         task_vars=task_vars,
                         host=host,
                         task=task,
                         play_context=play_context,
                         loader=self._loader,
                         variable_manager=self._variable_manager,
-                        shared_loader_obj=plugin_loader.get_plugin_loader_namespace(),
-                        worker_id=self._cur_worker,
-                        cliargs=context.CLIARGS,
                     )
                     self._workers[self._cur_worker] = worker_prc
                     self._tqm.send_callback('v2_runner_on_start', host, task)

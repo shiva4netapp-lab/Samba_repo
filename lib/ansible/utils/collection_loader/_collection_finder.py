@@ -216,6 +216,25 @@ class _AnsibleCollectionFinder:
 
         self._n_playbook_paths = []
 
+    def __getstate__(self):
+        """Capture state for pickling - preserve base state only, not caches."""
+        return {
+            'ansible_pkg_path': self._ansible_pkg_path,
+            'internal_collections': self._internal_collections,
+            'configured_paths': self._n_configured_paths,
+            'playbook_paths': self._n_playbook_paths,
+        }
+
+    def __setstate__(self, state):
+        """Restore state after unpickling - reset caches to be recomputed."""
+        self._ansible_pkg_path = state['ansible_pkg_path']
+        self._internal_collections = state['internal_collections']
+        self._n_configured_paths = state['configured_paths']
+        self._n_playbook_paths = state['playbook_paths']
+        # Reset caches - these will be recomputed on first access
+        self._n_cached_collection_paths = None
+        self._n_cached_collection_qualified_paths = None
+
     @classmethod
     def _find_existing_finder(cls) -> _AnsibleCollectionFinder | None:
         for finder in sys.meta_path:

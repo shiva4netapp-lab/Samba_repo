@@ -20,8 +20,8 @@ from ansible._internal._templating._utils import TemplateContext
 from ansible._internal._datatag._tags import TrustedAsTemplate
 from ansible._internal._templating._jinja_bits import (AnsibleEnvironment, TemplateOverrides, _TEMPLATE_OVERRIDE_FIELD_NAMES, defer_template_error,
                                                        AnsibleTemplate, _BUILTIN_TEST_ALIASES)
-from ansible._internal._templating import _jinja_plugins
 from ansible._internal._templating._engine import TemplateEngine, TemplateOptions
+from ansible.plugins import loader as plugin_loader
 from jinja2.loaders import DictLoader
 
 if t.TYPE_CHECKING:
@@ -218,7 +218,7 @@ def test_lookup_plugin_error_wrap(mocker: pytest_mock.MockerFixture):
     mock_lookup_loader = mocker.MagicMock()
     mock_lookup_loader.get = mock_lookup_get
 
-    mocker.patch.object(_jinja_plugins, 'lookup_loader', mock_lookup_loader)
+    mocker.patch.object(plugin_loader, 'lookup_loader', mock_lookup_loader)
 
     with pytest.raises(AnsibleTemplatePluginRuntimeError) as err:
         templar.template(TRUST.tag("{{ lookup('raises_error') }}"))

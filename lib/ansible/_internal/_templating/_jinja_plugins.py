@@ -17,7 +17,7 @@ from ansible.module_utils.common.collections import is_sequence
 from ansible.module_utils._internal._datatag import AnsibleTagHelper
 from ansible._internal._datatag._tags import TrustedAsTemplate
 from ansible.plugins import AnsibleJinja2Plugin
-from ansible.plugins.loader import lookup_loader, Jinja2Loader
+from ansible.plugins import loader as plugin_loader
 from ansible.plugins.lookup import LookupBase
 from ansible.utils.display import Display
 
@@ -41,7 +41,7 @@ class JinjaPluginIntercept(c.MutableMapping):
     start so only collection plugins are really at request.
     """
 
-    def __init__(self, jinja_builtins: c.Mapping[str, AnsibleJinja2Plugin], plugin_loader: Jinja2Loader):
+    def __init__(self, jinja_builtins: c.Mapping[str, AnsibleJinja2Plugin], plugin_loader: plugin_loader.Jinja2Loader):
         super(JinjaPluginIntercept, self).__init__()
 
         self._plugin_loader = plugin_loader
@@ -209,7 +209,9 @@ def _invoke_lookup(*, plugin_name: str, lookup_terms: list, lookup_kwargs: dict[
     from ansible import template as _template
 
     try:
-        instance: LookupBase | None = lookup_loader.get(plugin_name, loader=templar._loader, templar=_template.Templar._from_template_engine(templar))
+        instance: LookupBase | None = plugin_loader.lookup_loader.get(
+            plugin_name, loader=templar._loader, templar=_template.Templar._from_template_engine(templar)
+        )
     except Exception as ex:
         raise AnsibleTemplatePluginLoadError('lookup', plugin_name) from ex
 

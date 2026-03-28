@@ -393,10 +393,18 @@ def main():
 
         # additions are checked by our custom PEP 302 loader, so we don't need to check them again here
 
+        # Allow specific modules to be reloaded by forkserver_guard to prevent thread creation during preload
+        allowed_reloads = {
+            'lib/ansible/executor/process/forkserver_guard.py': {'threading', '_thread'},
+            'lib/ansible/executor/process/worker.py': {'threading', '_thread'},
+        }
+
         for module in sorted(removed):
             report_message(path, 0, 0, 'unload', 'unloading of "%s" in sys.modules is not supported' % module, messages)
 
         for module in sorted(changed):
+            if module in allowed_reloads.get(path, set()):
+                continue  # this module reload is intentional and allowed
             report_message(path, 0, 0, 'reload', 'reloading of "%s" in sys.modules is not supported' % module, messages)
 
     def convert_ansible_name_to_absolute_paths(name):
