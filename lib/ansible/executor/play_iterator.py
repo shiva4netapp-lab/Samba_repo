@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import copy
 import fnmatch
 
 from enum import IntEnum, IntFlag
@@ -118,20 +119,10 @@ class HostState:
         return self._blocks[self.cur_block]
 
     def copy(self):
-        new_state = HostState(self._blocks)
+        new_state = copy.copy(self)
+        new_state._blocks = self._blocks[:]
         new_state.handlers = self.handlers[:]
         new_state.handler_notifications = self.handler_notifications[:]
-        new_state.cur_block = self.cur_block
-        new_state.cur_regular_task = self.cur_regular_task
-        new_state.cur_rescue_task = self.cur_rescue_task
-        new_state.cur_always_task = self.cur_always_task
-        new_state.cur_handlers_task = self.cur_handlers_task
-        new_state.run_state = self.run_state
-        new_state.fail_state = self.fail_state
-        new_state.pre_flushing_run_state = self.pre_flushing_run_state
-        new_state.update_handlers = self.update_handlers
-        new_state.did_rescue = self.did_rescue
-        new_state.did_start_at_task = self.did_start_at_task
         if self.tasks_child_state is not None:
             new_state.tasks_child_state = self.tasks_child_state.copy()
         if self.rescue_child_state is not None:
@@ -194,7 +185,7 @@ class PlayIterator:
             validation_task.when = self._play._included_conditional[:]
         setup_block.block.append(validation_task)
 
-        setup_block = setup_block.filter_tagged_tasks(all_vars)
+        setup_block.filter_tagged_tasks(all_vars)
         self._blocks.append(setup_block)
 
         # keep flatten (no blocks) list of all tasks from the play
@@ -202,10 +193,10 @@ class PlayIterator:
         self.all_tasks = setup_block.get_tasks()
 
         for block in self._play.compile():
-            new_block = block.filter_tagged_tasks(all_vars)
-            if new_block.has_tasks():
-                self._blocks.append(new_block)
-                self.all_tasks.extend(new_block.get_tasks())
+            block.filter_tagged_tasks(all_vars)
+            if block.has_tasks():
+                self._blocks.append(block)
+                self.all_tasks.extend(block.get_tasks())
 
         # keep list of all handlers, it is copied into each HostState
         # at the beginning of IteratingStates.HANDLERS
@@ -603,21 +594,21 @@ class PlayIterator:
             if state.tasks_child_state:
                 state.tasks_child_state = self._insert_tasks_into_state(state.tasks_child_state, task_list)
             else:
-                target_block = state._blocks[state.cur_block].copy(exclude_tasks=True)
+                target_block = state._blocks[state.cur_block].copy()
                 target_block.block[state.cur_regular_task:state.cur_regular_task] = task_list
                 state._blocks[state.cur_block] = target_block
         elif state.run_state == IteratingStates.RESCUE:
             if state.rescue_child_state:
                 state.rescue_child_state = self._insert_tasks_into_state(state.rescue_child_state, task_list)
             else:
-                target_block = state._blocks[state.cur_block].copy(exclude_tasks=True)
+                target_block = state._blocks[state.cur_block].copy()
                 target_block.rescue[state.cur_rescue_task:state.cur_rescue_task] = task_list
                 state._blocks[state.cur_block] = target_block
         elif state.run_state == IteratingStates.ALWAYS:
             if state.always_child_state:
                 state.always_child_state = self._insert_tasks_into_state(state.always_child_state, task_list)
             else:
-                target_block = state._blocks[state.cur_block].copy(exclude_tasks=True)
+                target_block = state._blocks[state.cur_block].copy()
                 target_block.always[state.cur_always_task:state.cur_always_task] = task_list
                 state._blocks[state.cur_block] = target_block
         elif state.run_state == IteratingStates.HANDLERS:
