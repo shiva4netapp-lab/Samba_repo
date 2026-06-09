@@ -154,32 +154,34 @@ class Block(Base, Conditional, CollectionSearch, Taggable, Notifiable, Delegatab
         else:
             return self._dep_chain[:]
 
-    def _copy_tasks(self, tasks: list[Block | Task]) -> list[Block | Task]:
-        new_tasks = []
-        for task in tasks:
-            new_task = task.copy()
-            if task._parent._uuid == self._uuid:
-                new_task._parent = self
-            else:
-                if new_task._parent.statically_loaded:
-                    new_task._parent = new_task._parent.copy()
-                # parent is include/import, skip one level
-                new_task._parent._parent = self
-            new_tasks.append(new_task)
-        return new_tasks
+    # def _copy_tasks(self, tasks: list[Block | Task]) -> list[Block | Task]:
+    #     new_tasks = []
+    #     for task in tasks:
+    #         new_task = task.copy()
+    #         if task._parent._uuid == self._uuid:
+    #             new_task._parent = self
+    #         else:
+    #             if new_task._parent.statically_loaded:
+    #                 new_task._parent = new_task._parent.copy()
+    #             # parent is include/import, skip one level
+    #             new_task._parent._parent = self
+    #         new_tasks.append(new_task)
+    #     return new_tasks
 
     def copy(self):
-        new_me = super().copy()
+        raise AssertionError("Block objects should not be copied")
 
-        if self._dep_chain is not None:
-            new_me._dep_chain = self._dep_chain[:]
+        # new_me = super().copy()
 
-        # re-parent tasks within the block
-        new_me.block = new_me._copy_tasks(self.block)
-        new_me.rescue = new_me._copy_tasks(self.rescue)
-        new_me.always = new_me._copy_tasks(self.always)
+        # if self._dep_chain is not None:
+        #     new_me._dep_chain = self._dep_chain[:]
 
-        return new_me
+        # # re-parent tasks within the block
+        # new_me.block = new_me._copy_tasks(self.block)
+        # new_me.rescue = new_me._copy_tasks(self.rescue)
+        # new_me.always = new_me._copy_tasks(self.always)
+
+        #return new_me
 
     def set_loader(self, loader):
         self._loader = loader
