@@ -697,7 +697,8 @@ def ensure_directory(path, follow, recurse, timestamps):
 
 
 def ensure_symlink(path, src, follow, force, timestamps):
-    b_path = to_bytes(path, errors='surrogate_or_strict')
+    b_path = os.path.abspath(to_bytes(path, errors='surrogate_or_strict'))
+    path = to_native(b_path, errors='surrogate_or_strict')
     b_src = to_bytes(src, errors='surrogate_or_strict')
     prev_state = get_state(b_path)
     mtime = get_timestamp_for_time(timestamps['modification_time'], timestamps['modification_time_format'])
@@ -822,7 +823,8 @@ def ensure_symlink(path, src, follow, force, timestamps):
 
 
 def ensure_hardlink(path, src, follow, force, timestamps):
-    b_path = to_bytes(path, errors='surrogate_or_strict')
+    b_path = os.path.abspath(to_bytes(path, errors='surrogate_or_strict'))
+    path = to_native(b_path, errors='surrogate_or_strict')
     b_src = to_bytes(src, errors='surrogate_or_strict')
     prev_state = get_state(b_path)
     file_args = module.load_file_common_arguments(module.params)
