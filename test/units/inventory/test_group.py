@@ -5,9 +5,10 @@ from __future__ import annotations
 
 import pytest
 
-from ansible.inventory.group import Group
+from ansible.inventory.group import Group, to_safe_group_name
 from ansible.inventory.host import Host
 from ansible.errors import AnsibleError
+from ansible.utils.display import Display
 
 
 def test_depth_update():
@@ -169,3 +170,25 @@ def test_set_priority_invalid_values(priority, expected):
     group = Group('test_group')
     group.set_priority(priority)
     assert group.priority == expected
+
+
+@pytest.mark.parametrize("name, kwargs, expected", [
+    pytest.param('qa-windows', {'force': True}, 'qa_windows', id="hyphen normalized"),
+    pytest.param('valid_name', {}, 'valid_name', id="valid name unchanged"),
+])
+def test_to_safe_group_name_normalization(name, kwargs, expected):
+    assert to_safe_group_name(name, **kwargs) == expected
+
+
+@pytest.mark.parametrize("silent, expect_warning", [
+    pytest.param(False, True, id="warning emitted when not silent"),
+    pytest.param(True, False, id="warning suppressed when silent"),
+])
+def test_to_safe_group_name_warning(monkeypatch, silent, expect_warning):
+    warnings = []
+    monkeypatch.setattr(Display, 'warning', lambda self, msg, **kw: warnings.append(msg))
+    to_safe_group_name('qa-windows', force=True, silent=silent)
+    if expect_warning:
+        assert any('qa-windows' in w and 'qa_windows' in w for w in warnings)
+    else:
+        assert not warnings
