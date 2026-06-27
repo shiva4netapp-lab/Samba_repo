@@ -37,6 +37,7 @@ from ansible.executor.play_iterator import PlayIterator
 from ansible.executor.stats import AggregateStats
 from ansible.executor.task_result import CallbackTaskResult
 from ansible.inventory.manager import InventoryManager
+from ansible.module_utils._internal import _debug
 from ansible.module_utils.common.text.converters import to_native
 from ansible.parsing.dataloader import DataLoader
 from ansible.playbook.play_context import PlayContext
@@ -208,6 +209,8 @@ class TaskQueueManager:
         # signal handlers to propagate signals to workers
         signal.signal(signal.SIGTERM, self._signal_handler)
         signal.signal(signal.SIGINT, self._signal_handler)
+
+        _debug.register_for_stacktrace()
 
     def _initialize_processes(self, num: int) -> None:
         # mutable update to ensure the reference stays the same

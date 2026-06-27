@@ -172,6 +172,8 @@ from ansible.module_utils.common.warnings import (
     warn,
 )
 
+from ansible.module_utils._internal import _debug
+
 # Note: When getting Sequence from collections, it matches with strings. If
 # this matters, make sure to check for strings before checking for sequencetype
 SEQUENCETYPE = frozenset, KeysView, Sequence
@@ -376,6 +378,8 @@ class AnsibleModule(object):
         See :ref:`developing_modules_general` for a general introduction
         and :ref:`developing_program_flow_modules` for more detailed explanation.
         """
+
+        _debug.register_for_stacktrace()
 
         self._name = os.path.basename(__file__)  # initialize name until we can parse from options
         self.argument_spec = argument_spec
